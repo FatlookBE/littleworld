@@ -143,11 +143,27 @@ it("indexes only physical traces, most recent first, at their rendered positions
     active: { id: "lost-starter", phase: 1, due: 300, person: 0 },
   };
   const [cistern, lanterns] = storyTraces(w);
-  expect(storyLandmarks(w)).toEqual([
+  expect(storyLandmarks(w)).toMatchObject([
     { ...lanterns, name: "Le panneau des lanternes" },
     { ...cistern, name: "La plaque de la citerne" },
   ]);
   expect(w.stories.traces).toEqual(["cistern", "lanterns"]);
+});
+
+it("pairs each discovered trace with a distinct inscription, without spoiling active or failed stories", () => {
+  const w = createWorld(0);
+  const traces = ["cistern", "lanterns", "seed-cache", "lost-starter", "carpenter-marks"] as const;
+  w.stories = { nextAt: 90, finished: [...traces], traces: [...traces] };
+  const landmarks = storyLandmarks(w);
+  expect(landmarks.map(({ id }) => id)).toEqual([...traces].reverse());
+  expect(new Set(landmarks.map(({ inscription }) => inscription)).size).toBe(traces.length);
+  expect(landmarks.every(({ inscription }) => inscription.length > 30)).toBe(true);
+  w.stories = {
+    nextAt: 90,
+    finished: ["cistern"],
+    active: { id: "lanterns", phase: 1, due: 300, person: 0 },
+  };
+  expect(storyLandmarks(w)).toEqual([]);
 });
 
 it("does not turn old saves with only completed story IDs into landmarks", () => {

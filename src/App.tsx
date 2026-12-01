@@ -370,7 +370,7 @@ function App() {
         setSelected(null);
         setReset(false);
       }
-      if (e.code === "Space") {
+      if (e.code === "Space" && !(e.target instanceof Element && e.target.closest("summary"))) {
         e.preventDefault();
         setPaused((p) => !p);
       }
@@ -1242,7 +1242,7 @@ function App() {
                 <section className="story-landmarks" aria-labelledby="landmarks-title">
                   <h3 id="landmarks-title">Traces du village</h3>
                   <ul>
-                    {landmarks.map(({ id, x, y, name, label }) => (
+                    {landmarks.map(({ id, x, y, name, label, inscription }) => (
                       <li key={id}>
                         <button
                           type="button"
@@ -1266,6 +1266,12 @@ function App() {
                             <path d="M8 1v4m0 6v4M1 8h4m6 0h4" />
                           </svg>
                         </button>
+                        <details className="landmark-inscription">
+                          <summary aria-label={`Lire la trace : ${name}`}>
+                            Lire la trace
+                          </summary>
+                          <p>{inscription}</p>
+                        </details>
                       </li>
                     ))}
                   </ul>

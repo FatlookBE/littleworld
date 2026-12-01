@@ -697,6 +697,23 @@
   padding: 0;
   margin: 0;
 }
+.drawer .landmark-inscription {
+  margin: 0 0 0.6rem;
+  padding: 0 0.75rem;
+}
+.landmark-inscription summary {
+  cursor: pointer;
+  min-height: 2rem;
+  line-height: 2rem;
+  text-underline-offset: 0.2em;
+}
+.landmark-inscription summary:hover,
+.landmark-inscription summary:focus-visible {
+  text-decoration: underline;
+}
+.landmark-inscription p {
+  margin: 0.25rem 0 0.75rem;
+}
 .timeline {
   list-style: none;
   padding: 0 0 0 13px;
