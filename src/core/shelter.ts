@@ -1,8 +1,10 @@
 import type { Building, Villager, World } from "./types";
 
+export const homeHabitabilityThreshold = 15;
+
 export function homeIsUnsafe(w: World, b: Building) {
   return (
-    b.condition <= 15 ||
+    b.condition <= homeHabitabilityThreshold ||
     Boolean(
       w.disasters?.some(
         (event) =>

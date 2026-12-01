@@ -1,4 +1,5 @@
 import type { Building, Villager, World } from "./types";
+import { homeHabitabilityThreshold, homeIsUnsafe } from "./shelter";
 import { walkable } from "./navigation";
 
 export function reconstructionSiteIsSafe(w: World, b: Building) {
@@ -98,9 +99,16 @@ export function repairAtDestination(w: World, v: Villager) {
   b.condition = Math.min(85, before + 0.18);
   v.energy = Math.max(0, v.energy - 0.12);
   if (
-    [15, 40, 70].some(
+    b.type === "home" &&
+    before <= homeHabitabilityThreshold &&
+    !homeIsUnsafe(w, b)
+  ) {
+    return { building: b, habitableAgain: true };
+  }
+  if (
+    [homeHabitabilityThreshold, 40, 70].some(
       (threshold) => before <= threshold && b.condition > threshold,
     )
   )
-    return b;
+    return { building: b, habitableAgain: false };
 }

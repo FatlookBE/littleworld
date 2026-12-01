@@ -19,7 +19,7 @@ it("sends residents to damaged buildings and records a completed repair stage", 
   }
   expect(sawRepair).toBe(true);
   expect(b.condition).toBeGreaterThan(15);
-  expect(b.events.some((e) => e.text.includes("reconstruction"))).toBe(true);
+  expect(b.events.some((e) => e.text.includes("de nouveau habitable"))).toBe(true);
   expect(restore(JSON.stringify(w)).buildings[b.id].condition).toBe(
     b.condition,
   );
@@ -95,4 +95,43 @@ it("interrupts a reconstruction trip when fire breaks out and rejects work durin
   worker.hitAt = w.tick;
   repairAtDestination(w, worker);
   expect(site.condition).toBe(condition);
+});
+
+it("gives hope only to the living occupants when active work reopens their home", () => {
+  const w = createWorld(0);
+  const house = w.buildings.find((b) => b.type === "home")!;
+  const [resident, deceased] = w.villagers.filter((v) => v.home === house.id);
+  const worker = w.villagers.find((v) => v.home !== house.id)!;
+  deceased.dead = true;
+  house.condition = 14.9;
+  for (const v of w.villagers) {
+    v.nextDecision = 1000;
+    v.morale = 50;
+  }
+  worker.action = `Reconstruit ${house.name}`;
+  worker.repairTarget = house.id;
+  worker.route = [];
+  [worker.x, worker.y] = worker.target = [house.x + 0.5, house.y + 2.5];
+  step(w);
+  step(w);
+  expect(house.condition).toBeGreaterThan(15);
+  expect(resident.morale).toBeCloseTo(56, 0);
+  expect(worker.morale).toBeCloseTo(50, 0);
+  expect(deceased.morale).toBe(50);
+  expect(resident.memories.filter(({ text }) => text.includes("de nouveau habitable"))).toHaveLength(1);
+  expect(deceased.memories.some(({ text }) => text.includes("de nouveau habitable"))).toBe(false);
+  expect(w.chronicle.filter(({ text }) => text.includes("de nouveau habitable"))).toHaveLength(1);
+  expect(house.events[0]).toBe(w.chronicle.find(({ text }) => text.includes("de nouveau habitable")));
+});
+
+it("keeps a well's recovery a normal repair milestone", () => {
+  const w = createWorld(0);
+  const well = w.buildings.find((b) => b.type === "well")!;
+  const worker = w.villagers[0];
+  well.condition = 14.9;
+  worker.action = `Reconstruit ${well.name}`;
+  worker.repairTarget = well.id;
+  worker.route = [];
+  [worker.x, worker.y] = worker.target = [well.x + 0.5, well.y + 2.5];
+  expect(repairAtDestination(w, worker)).toEqual({ building: well, habitableAgain: false });
 });
