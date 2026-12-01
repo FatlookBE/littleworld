@@ -126,3 +126,96 @@ describe("conversations between neighbours", () => {
     ).toBeGreaterThanOrEqual(2);
   });
 });
+
+describe("conversations about the weather and seasons", () => {
+  it.each([
+    {
+      title: "rain over dry ground",
+      tick: 48,
+      weather: "Pluie légère",
+      moisture: 44,
+      topic: "rain",
+      memory: "la pluie revenir sur les sols secs",
+    },
+    {
+      title: "the last day before winter",
+      tick: 288 * 11 + 48,
+      weather: "Ciel clair",
+      moisture: 85,
+      topic: "winter",
+      memory: "provisions à préparer avant l’hiver",
+    },
+  ] as const)(
+    "remembers $title in the chronicle and both residents’ memories",
+    ({ tick, weather, moisture, topic, memory }) => {
+      const { w, first, second, update } = scene();
+      Object.assign(w, { tick, weather, moisture });
+      update();
+      expect(w.neighbourTalk?.subject).toBe(topic);
+      const saved = restore(JSON.stringify(w));
+      expect(saved.neighbourTalk?.subject).toBe(topic);
+      // Finish even if the weather has changed since they started talking.
+      w.weather = "Chaleur sèche";
+      w.tick += 26;
+      update();
+      expect(w.chronicle[0].text).toContain(memory);
+      expect([first.memories[0], second.memories[0]]).toEqual([
+        w.chronicle[0],
+        w.chronicle[0],
+      ]);
+    },
+  );
+
+  it.each([
+    {
+      tick: 48,
+      weather: "Pluie légère",
+      moisture: 44,
+      food: 29,
+      topic: "shortage",
+    },
+    {
+      tick: 48,
+      weather: "Pluie légère",
+      moisture: 45,
+      food: 80,
+      topic: "memories",
+    },
+    {
+      tick: 288 * 12 + 48,
+      weather: "Neige légère",
+      moisture: 44,
+      food: 80,
+      topic: "memories",
+    },
+    {
+      tick: 288 * 10 + 48,
+      weather: "Ciel clair",
+      moisture: 80,
+      food: 80,
+      topic: "memories",
+    },
+  ] as const)(
+    "uses $topic at tick $tick with $weather and moisture $moisture",
+    ({ topic, ...conditions }) => {
+      const { w, update } = scene();
+      Object.assign(w, conditions);
+      update();
+      expect(w.neighbourTalk?.subject).toBe(topic);
+    },
+  );
+
+  it("rejects unknown saved subjects, including object prototype names", () => {
+    const { w, update } = scene();
+    w.tick = 48;
+    update();
+    expect(() =>
+      restore(
+        JSON.stringify({
+          ...w,
+          neighbourTalk: { ...w.neighbourTalk, subject: "toString" },
+        }),
+      ),
+    ).toThrow();
+  });
+});
