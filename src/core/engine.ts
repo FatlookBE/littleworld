@@ -665,17 +665,28 @@ export function step(w: World) {
     }
     const arrived = Math.hypot(v.x - v.target[0], v.y - v.target[1]) < 0.3;
     if (arrived) {
-      const rebuilt = repairAtDestination(w, v);
-      if (rebuilt) {
-        rebuilt.events.unshift(
-          note(
-            w,
-            `${v.name} termine une étape de la reconstruction de ${rebuilt.name}.`,
-            "hope",
-            v.id,
-          ),
-        );
-        rebuilt.events.length = Math.min(12, rebuilt.events.length);
+      const repair = repairAtDestination(w, v);
+      if (repair) {
+        const { building, habitableAgain } = repair;
+        const household = habitableAgain
+          ? w.villagers.filter((resident) => !resident.dead && resident.home === building.id)
+          : [];
+        const text = habitableAgain
+          ? `${v.name} rend ${building.name} de nouveau habitable.${household.length ? " Le foyer reprend espoir." : ""}`
+          : `${v.name} termine une étape de la reconstruction de ${building.name}.`;
+        const event = note(w, text, "hope", v.id);
+        building.events.unshift(event);
+        building.events.length = Math.min(12, building.events.length);
+        for (const resident of household) {
+          resident.morale = clamp(resident.morale + 6);
+          if (resident.id === v.id) continue;
+          resident.memories.unshift({
+            tick: w.tick,
+            kind: "hope",
+            text: "Notre maison est de nouveau habitable.",
+          });
+          resident.memories.length = Math.min(resident.memories.length, 24);
+        }
       }
       if (
         (v.action.includes("puits") || v.action.includes("point d’eau")) &&
