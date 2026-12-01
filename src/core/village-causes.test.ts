@@ -76,3 +76,23 @@ it("identifies low health without pretending current hunger caused the previous 
   expect(causes[0].id).toBe("recovery");
   expect(causes.map((c) => c.id)).not.toContain("health");
 });
+
+it("explains the repair priority only for a house that has lost its living shelter", () => {
+  const w = createWorld(1);
+  const home = w.buildings.find((b) => b.type === "home")!;
+  const occupants = w.villagers.filter((v) => v.home === home.id);
+  home.condition = 15;
+  expect(
+    buildingCauses(w, home).find((c) => c.id === "ruin")?.detail,
+  ).toContain("après le puits");
+  for (const v of occupants.slice(1)) v.dead = true;
+  expect(
+    buildingCauses(w, home).find((c) => c.id === "ruin")?.detail,
+  ).toContain("Une personne");
+  occupants[0].dead = true;
+  expect(
+    buildingCauses(w, home).find((c) => c.id === "ruin")?.detail,
+  ).toContain("Plus personne");
+  home.condition = 16;
+  expect(buildingCauses(w, home).some((c) => c.id === "ruin")).toBe(false);
+});
