@@ -1,4 +1,5 @@
 import { bridgeLight, bridgeLanternSites } from "./bridge-lights";
+import { clinicLamp } from "./clinic-scene";
 import { drawPaintedProp } from "./painted-props";
 import { talkingPartner } from "./core/neighbour-talk";
 import { field, onLane } from "./village-layout";
@@ -1313,6 +1314,17 @@ export class WorldRenderer {
           },
         });
       }
+    }
+    const clinic = clinicLamp(w);
+    if (clinic) {
+      const [x, y] = clinic;
+      objects.push({
+        depth: x + y,
+        draw: () => {
+          const [px, py] = this.project(x, y);
+          drawPaintedProp(c, "lantern", px, py, 37 * s);
+        },
+      });
     }
     const bakery = w.buildings.find((b) => b.type === "bakery");
     if (bakery && bakeryState(w, bakery)?.fresh) {
