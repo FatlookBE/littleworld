@@ -66,19 +66,34 @@ export function storyTraces(w: StoryWorld): StorySite[] {
   });
 }
 
-const keepsakes: Record<Story["id"], string> = {
-  cistern: "La plaque de la citerne",
-  lanterns: "Le panneau des lanternes",
-  "seed-cache": "Le bac des semis",
-  "lost-starter": "Les pots de levain",
-  "carpenter-marks": "Le tréteau des charpentiers",
-};
+const keepsakes = {
+  cistern: {
+    name: "La plaque de la citerne",
+    inscription: "« À chacun sa jarre. » Les foyers ont dégagé ensemble la vanne sous le pont et se sont partagé la première eau.",
+  },
+  lanterns: {
+    name: "Le panneau des lanternes",
+    inscription: "« Une lumière demande de l’aide. Deux en offrent. » C’est ainsi que les voisins des deux rives ont organisé leurs tournées.",
+  },
+  "seed-cache": {
+    name: "Le bac des semis",
+    inscription: "Une date est gravée sur le bac. Elle rappelle le jour où les foyers ont partagé leurs graines et leurs réserves en attendant les premières pousses.",
+  },
+  "lost-starter": {
+    name: "Les pots de levain",
+    inscription: "« Ne gardez pas le dernier morceau. » Chaque foyer a emporté du pain et un peu de levain pour pouvoir en refaire.",
+  },
+  "carpenter-marks": {
+    name: "Le tréteau des charpentiers",
+    inscription: "Sous le tréteau, des entailles indiquent où étayer la charpente sans tout démonter. Les voisins ont gardé le modèle pour les prochaines réparations.",
+  },
+} satisfies Record<Story["id"], { name: string; inscription: string }>;
 
 /** Only show props that physically exist, never past or future clues. */
 export function storyLandmarks(w: StoryWorld) {
   return storyTraces(w).reverse().map((trace) => ({
     ...trace,
-    name: keepsakes[trace.id],
+    ...keepsakes[trace.id],
   }));
 }
 
