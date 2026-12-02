@@ -4,6 +4,7 @@ import { cropRows } from "./crops";
 import {
   finishHarvest,
   harvestAction,
+  harvestBasketStop,
   harvestJob,
   harvestStop,
 } from "./harvest";
@@ -113,4 +114,28 @@ it("keeps a later shortage warning distinct from a successful harvest", () => {
       (event) => event.text === `${v.name} a perdu une partie de sa récolte.`,
     ),
   ).toHaveLength(1);
+});
+
+it("sets the basket down at the ripe row and leaves it briefly after harvest", () => {
+  const { w, v } = ready();
+  v.actionAt = w.tick;
+  v.route = [v.target];
+  expect(harvestBasketStop(w, v)).toBeUndefined();
+  v.route = [];
+  v.x += 0.4;
+  expect(harvestBasketStop(w, v)).toBeUndefined();
+  v.x = v.target[0];
+  expect(harvestBasketStop(w, v)).toEqual(v.target);
+  expect(finishHarvest(w, v)).toBeUndefined();
+  w.disasters = [{ kind: "fire", x: v.x, y: v.y, life: 20, people: [] }];
+  expect(harvestBasketStop(w, v)).toBeUndefined();
+  w.disasters = [];
+  v.actionAt -= 12;
+  expect(finishHarvest(w, v)).toMatchObject({ row: 0 });
+  expect(harvestBasketStop(w, v)).toEqual(v.target);
+  v.route = [[v.x + 1, v.y]];
+  expect(harvestBasketStop(w, v)).toBeUndefined();
+  v.route = [];
+  w.tick += 12;
+  expect(harvestBasketStop(w, v)).toBeUndefined();
 });
