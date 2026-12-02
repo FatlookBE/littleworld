@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createWorld, newSession, step } from "./engine";
 import { restore } from "./persistence";
-import { bakeryState, finishDailyBread } from "./bakery";
+import { bakeryCounter, bakeryState, finishDailyBread } from "./bakery";
 
 function setup() {
   const w = createWorld(0);
@@ -92,4 +92,37 @@ describe("daily bread", () => {
       w.buildings[11].events.some((e) => e.text.includes("sort le pain")),
     ).toBe(true);
   });
+});
+
+
+it("sets the starter out while an eligible baker kneads, and replaces it with fresh bread", () => {
+  const { w, bakery, baker } = setup();
+  baker.actionAt = w.tick;
+  const before = JSON.stringify(w);
+  expect(bakeryCounter(w, bakery)).toBe("starter");
+  expect(JSON.stringify(w)).toBe(before);
+  w.tick += 13;
+  expect(finishDailyBread(w)).toBeNull();
+  expect(bakeryCounter(w, bakery)).toBe("starter");
+  w.tick++;
+  expect(finishDailyBread(w)?.baker).toBe(baker);
+  expect(bakeryCounter(w, bakery)).toBe("loaves");
+  w.tick += 36;
+  expect(bakeryCounter(w, bakery)).toBeNull();
+});
+
+it("does not display active preparation before arrival or while the bake is interrupted", () => {
+  const { w, bakery, baker } = setup();
+  expect(bakeryCounter(w, w.buildings[0])).toBeNull();
+  baker.route = [[baker.x, baker.y]];
+  expect(bakeryCounter(w, bakery)).toBeNull();
+  baker.route = [];
+  w.water = 26;
+  expect(bakeryCounter(w, bakery)).toBeNull();
+  w.water = 40;
+  w.disasters = [{ kind: "fire", x: bakery.x, y: bakery.y, life: 3, people: [] }];
+  expect(bakeryCounter(w, bakery)).toBeNull();
+  w.disasters = [];
+  baker.dead = true;
+  expect(bakeryCounter(w, bakery)).toBeNull();
 });

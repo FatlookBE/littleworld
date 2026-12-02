@@ -51,10 +51,8 @@ export function bakeryState(w: World, site: Building) {
   };
 }
 
-export function finishDailyBread(w: World) {
-  const site = w.buildings.find((b) => b.type === "bakery");
-  if (!site || bakeryState(w, site)?.message !== null) return null;
-  const baker = w.villagers.find(
+function bakerAtOven(w: World, site: Building, minimumTicks: number) {
+  return w.villagers.find(
     (v) =>
       !v.dead &&
       v.health >= 30 &&
@@ -63,10 +61,27 @@ export function finishDailyBread(w: World) {
       !v.route.length &&
       v.action === "Pétrit le pain" &&
       v.actionAt !== undefined &&
-      w.tick - v.actionAt >= kneadingTicks &&
+      w.tick - v.actionAt >= minimumTicks &&
       Math.hypot(v.x - v.target[0], v.y - v.target[1]) < 0.3 &&
       Math.hypot(v.x - (site.x + 0.5), v.y - (site.y + 2.5)) <= 3,
   );
+}
+
+/** Read the same eligibility as production, without spending resources or advancing the clock. */
+export function bakeryCounter(
+  w: World,
+  site: Building,
+  state = bakeryState(w, site),
+): "starter" | "loaves" | null {
+  if (state?.fresh) return "loaves";
+  if (state?.message === null && bakerAtOven(w, site, 0)) return "starter";
+  return null;
+}
+
+export function finishDailyBread(w: World) {
+  const site = w.buildings.find((b) => b.type === "bakery");
+  if (!site || bakeryState(w, site)?.message !== null) return null;
+  const baker = bakerAtOven(w, site, kneadingTicks);
   if (!baker) return null;
   w.water -= waterCost;
   w.food += breadYield;

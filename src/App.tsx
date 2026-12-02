@@ -54,7 +54,7 @@ import { WorldRenderer } from "./world";
 import { storyCue, storyLandmarks } from "./story-scene";
 import { giveResidentAid, residentAidOptions } from "./core/resident-aid";
 import { marketOffer } from "./core/market";
-import { bakeryState, breadDisplayPosition } from "./core/bakery";
+import { bakeryCounter, bakeryState, breadDisplayPosition } from "./core/bakery";
 import { clinicConsultation, clinicStatus } from "./core/clinic";
 import { fireAid } from "./core/fire-aid";
 import { rainCollection } from "./core/rain-collection";
@@ -445,6 +445,7 @@ function App() {
   const fire = building ? fireAid(w, building) : null;
   const market = building ? marketOffer(w, building) : null;
   const bakery = building ? bakeryState(w, building) : null;
+  const counter = building && bakery ? bakeryCounter(w, building, bakery) : null;
   const clinic = building ? clinicStatus(w, building) : null;
   const consultation = building && clinic ? clinicConsultation(w, building) : null;
   const importFile = async (file: File) => {
@@ -1043,11 +1044,13 @@ function App() {
                 <section className="story-aid" aria-labelledby="bakery-title">
                   <h3 id="bakery-title">La fournée quotidienne</h3>
                   <p>
-                    {bakery.fresh
+                    {counter === "loaves"
                       ? "Le pain vient de sortir du four. Les miches sont devant la boulangerie."
-                      : bakery.message ?? "Une fournée rejoint les réserves lorsqu’un adulte vient pétrir ici."}
+                      : counter === "starter"
+                        ? "La pâte est en cours de préparation. Le pot de levain est sorti."
+                        : bakery.message ?? "Une fournée rejoint les réserves lorsqu’un adulte vient pétrir ici."}
                   </p>
-                  {bakery.fresh && building && (
+                  {counter && building && (
                     <button className="text-link" onClick={() => {
                       const r = renderer.current;
                       if (!r) return;
@@ -1057,7 +1060,7 @@ function App() {
                       r.pan[0] += r.width * 0.36 - x;
                       r.pan[1] += r.height * 0.42 - y;
                     }}>
-                      Voir les miches ↗
+                      {counter === "starter" ? "Voir le pot de levain ↗" : "Voir les miches ↗"}
                     </button>
                   )}
                 </section>

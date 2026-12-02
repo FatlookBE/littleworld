@@ -33,7 +33,7 @@ import { AidFeedbacks, drawAidMarker } from "./aid-feedback";
 import { rainCollection } from "./core/rain-collection";
 import { drawRainBuckets } from "./rain-scene";
 import { marketOffer } from "./core/market";
-import { bakeryState, breadDisplayPosition } from "./core/bakery";
+import { bakeryCounter, breadDisplayPosition } from "./core/bakery";
 
 type Point = [number, number];
 type Hit = {
@@ -1327,13 +1327,14 @@ export class WorldRenderer {
       });
     }
     const bakery = w.buildings.find((b) => b.type === "bakery");
-    if (bakery && bakeryState(w, bakery)?.fresh) {
+    const counter = bakery && bakeryCounter(w, bakery);
+    if (bakery && counter) {
       const [x, y] = breadDisplayPosition(bakery);
       objects.push({
         depth: x + y,
         draw: () => {
           const [px, py] = this.project(x, y);
-          drawPaintedProp(c, "loaves", px, py, 42 * s);
+          drawPaintedProp(c, counter, px, py, 42 * s);
         },
       });
     }
