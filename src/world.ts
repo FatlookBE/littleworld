@@ -35,6 +35,7 @@ import { AidFeedbacks, drawAidMarker } from "./aid-feedback";
 import { rainCollection } from "./core/rain-collection";
 import { drawRainBuckets } from "./rain-scene";
 import { marketOffer } from "./core/market";
+import { marketDelivery } from "./market-delivery";
 import { bakeryCounter, breadDisplayPosition } from "./core/bakery";
 
 type Point = [number, number];
@@ -1359,6 +1360,17 @@ export class WorldRenderer {
         draw: () => {
           const [px, py] = this.project(x, y);
           this.marketStall.draw(c, offer.gets === "food" ? 0 : 1, px, py, 42 * s);
+        },
+      });
+    }
+    const delivery = hall && marketDelivery(w, hall);
+    if (delivery) {
+      const { prop, x, y } = delivery;
+      objects.push({
+        depth: x + y,
+        draw: () => {
+          const [px, py] = this.project(x, y);
+          drawPaintedProp(c, prop, px, py, 48 * s);
         },
       });
     }
