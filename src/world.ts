@@ -13,6 +13,7 @@ import { indoors, needsHomeCare } from "./core/shelter";
 import { drawHouseDoor } from "./house-door";
 import { treePosition } from "./core/local-environment";
 import { villageHens } from "./hens";
+import { hensAtHarvest } from "./hen-harvest";
 import { fieldAlarm, HenAlarm } from "./hen-alarm";
 import { WildlifeRhythm } from "./wildlife-rhythm";
 import { drawRiverSwallows, drawSwallows } from "./swallows";
@@ -1422,10 +1423,14 @@ export class WorldRenderer {
       }
     }
     if (this.hens.ready) {
-      const hens = villageHens(
-        this.time, this.wildlife.cover, this.wildlife.headingToCover, w.settings.reducedMotion,
-      );
-      for (const hen of this.henAlarm.place(hens, fieldAlarm(w), time, w.settings.reducedMotion)) {
+      const reduced = w.settings.reducedMotion;
+      const { cover, headingToCover } = this.wildlife;
+      const hens = villageHens(this.time, cover, headingToCover, reduced);
+      const alarm = fieldAlarm(w);
+      const flock = !alarm && !cover && !headingToCover
+        ? hensAtHarvest(w, hens, this.time, reduced ? 0 : this.interpolation)
+        : hens;
+      for (const hen of this.henAlarm.place(flock, alarm, time, reduced)) {
         objects.push({
           depth: hen.x + hen.y,
           draw: () => {
