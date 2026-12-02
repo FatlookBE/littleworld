@@ -29,10 +29,13 @@ export function ensureLocalEnvironment(w: World) {
     })),
   });
 }
-export function localHealth(w: World, x: number, y: number) {
+export function localPlot(w: Pick<World, "localEnvironment">, x: number, y: number) {
   const col = Math.max(0, Math.min(5, Math.floor((x * 6) / 29)));
   const row = Math.max(0, Math.min(5, Math.floor((y * 6) / 29)));
-  return w.localEnvironment?.plots[row * 6 + col]?.health ?? w.vegetation;
+  return w.localEnvironment?.plots[row * 6 + col];
+}
+export function localHealth(w: World, x: number, y: number) {
+  return localPlot(w, x, y)?.health ?? w.vegetation;
 }
 export function updateLocalEnvironment(w: World) {
   const local = ensureLocalEnvironment(w);
