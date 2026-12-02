@@ -19,7 +19,9 @@ it("sends residents to damaged buildings and records a completed repair stage", 
   }
   expect(sawRepair).toBe(true);
   expect(b.condition).toBeGreaterThan(15);
-  expect(b.events.some((e) => e.text.includes("de nouveau habitable"))).toBe(true);
+  expect(b.events.some((e) => e.text.includes("de nouveau habitable"))).toBe(
+    true,
+  );
   expect(restore(JSON.stringify(w)).buildings[b.id].condition).toBe(
     b.condition,
   );
@@ -118,10 +120,20 @@ it("gives hope only to the living occupants when active work reopens their home"
   expect(resident.morale).toBeCloseTo(56, 0);
   expect(worker.morale).toBeCloseTo(50, 0);
   expect(deceased.morale).toBe(50);
-  expect(resident.memories.filter(({ text }) => text.includes("de nouveau habitable"))).toHaveLength(1);
-  expect(deceased.memories.some(({ text }) => text.includes("de nouveau habitable"))).toBe(false);
-  expect(w.chronicle.filter(({ text }) => text.includes("de nouveau habitable"))).toHaveLength(1);
-  expect(house.events[0]).toBe(w.chronicle.find(({ text }) => text.includes("de nouveau habitable")));
+  expect(
+    resident.memories.filter(({ text }) =>
+      text.includes("de nouveau habitable"),
+    ),
+  ).toHaveLength(1);
+  expect(
+    deceased.memories.some(({ text }) => text.includes("de nouveau habitable")),
+  ).toBe(false);
+  expect(
+    w.chronicle.filter(({ text }) => text.includes("de nouveau habitable")),
+  ).toHaveLength(1);
+  expect(house.events[0]).toBe(
+    w.chronicle.find(({ text }) => text.includes("de nouveau habitable")),
+  );
 });
 
 it("keeps a well's recovery a normal repair milestone", () => {
@@ -133,5 +145,68 @@ it("keeps a well's recovery a normal repair milestone", () => {
   worker.repairTarget = well.id;
   worker.route = [];
   [worker.x, worker.y] = worker.target = [well.x + 0.5, well.y + 2.5];
-  expect(repairAtDestination(w, worker)).toEqual({ building: well, habitableAgain: false });
+  expect(repairAtDestination(w, worker)).toEqual({
+    building: well,
+    habitableAgain: false,
+  });
+});
+
+function triageScenario() {
+  const w = createWorld(0);
+  const [home, empty] = w.buildings.filter((b) => b.type === "home");
+  const well = w.buildings.find((b) => b.type === "well")!;
+  const worker = w.villagers.find(
+    (v) => v.home !== home.id && v.home !== empty.id,
+  )!;
+  // Uncrowded doors with other workers far from the repair stops.
+  for (const v of w.villagers)
+    Object.assign(v, { x: 25, y: 27, target: [25, 27], nextDecision: 1000 });
+  for (const v of w.villagers.filter((v) => v.home === empty.id)) v.dead = true;
+  home.condition = 14.5;
+  empty.condition = 5;
+  return { w, worker, home, empty, well };
+}
+
+it("rehouses a living household before repairing a more damaged empty ruin", () => {
+  const { w, worker, home, empty } = triageScenario();
+  expect(reconstructionJob(w, worker)?.b).toBe(home);
+  expect(empty.events).toHaveLength(0);
+  const job = reconstructionJob(w, worker)!;
+  Object.assign(worker, {
+    x: job.target[0],
+    y: job.target[1],
+    route: [],
+    target: job.target,
+    repairTarget: home.id,
+    action: `Reconstruit ${home.name}`,
+  });
+  for (let i = 0; i < 10; i++) step(w);
+  expect(home.condition).toBeGreaterThan(15);
+  expect(
+    home.events.some((event) => event.text.includes("de nouveau habitable")),
+  ).toBe(true);
+  expect(empty.events).toHaveLength(0);
+});
+
+it("keeps the well first and never sends anyone into a burning home", () => {
+  const { w, worker, home, empty, well } = triageScenario();
+  well.condition = 65;
+  expect(reconstructionJob(w, worker)?.b).toBe(well);
+  well.condition = 100;
+  w.disasters = [{ kind: "fire", x: home.x, y: home.y, life: 15, people: [] }];
+  expect(reconstructionJob(w, worker)?.b).not.toBe(home);
+  w.disasters = [];
+  for (const v of w.villagers.filter((v) => v.home === home.id)) v.dead = true;
+  expect(reconstructionJob(w, worker)?.b).toBe(empty);
+});
+
+it("breaks ties between unsafe homes by the number of people without shelter", () => {
+  const { w, worker, home, empty } = triageScenario();
+  const larger = w.villagers.filter((v) => v.home === home.id);
+  const displaced = w.villagers.find((v) => v.home === empty.id)!;
+  displaced.dead = false;
+  expect(larger.length).toBeGreaterThan(1);
+  expect(reconstructionJob(w, worker)?.b).toBe(home);
+  for (const v of larger.slice(1)) v.dead = true;
+  expect(reconstructionJob(w, worker)?.b).toBe(empty);
 });

@@ -35,27 +35,42 @@ export function canRebuild(w: World, v: Villager, b: Building) {
   );
 }
 
+/** Only actual households count; abandoned ruins do not displace anyone. */
+export function displacedResidents(w: World, b: Building) {
+  if (b.type !== "home" || b.condition > homeHabitabilityThreshold) return 0;
+  return w.villagers.filter(
+    (resident) => !resident.dead && resident.home === b.id,
+  ).length;
+}
+
 /** Keep repairs close to the building and leave space for normal traffic. */
 export function reconstructionJob(w: World, v: Villager) {
-  const candidates = w.buildings.filter(
-    (b) =>
-      b.condition < 70 &&
-      canRebuild(w, v, b) &&
-      !w.villagers.some(
-        (other) =>
-          !other.dead &&
-          other.id !== v.id &&
-          other.repairTarget === b.id &&
-          other.action.startsWith("Reconstruit"),
-      ),
-  );
-  candidates.sort(
-    (a, b) =>
-      Number(b.type === "well") - Number(a.type === "well") ||
-      a.condition - b.condition ||
-      a.id - b.id,
-  );
-  for (const b of candidates) {
+  const candidates = w.buildings
+    .filter(
+      (b) =>
+        b.condition < 70 &&
+        canRebuild(w, v, b) &&
+        !w.villagers.some(
+          (other) =>
+            !other.dead &&
+            other.id !== v.id &&
+            other.repairTarget === b.id &&
+            other.action.startsWith("Reconstruit"),
+        ),
+    )
+    .map((b) => ({ b, displaced: displacedResidents(w, b) }));
+  // The well supplies every household; then rehouse as many people as possible.
+  candidates.sort((left, right) => {
+    const { b: first, displaced: firstDisplaced } = left;
+    const { b: second, displaced: secondDisplaced } = right;
+    return (
+      Number(second.type === "well") - Number(first.type === "well") ||
+      secondDisplaced - firstDisplaced ||
+      first.condition - second.condition ||
+      first.id - second.id
+    );
+  });
+  for (const { b } of candidates) {
     const stops: [number, number][] = [
       [b.x + 0.5, b.y + 2.5],
       [b.x + 2.5, b.y + 0.5],

@@ -1,4 +1,5 @@
-import { canRebuild } from "./reconstruction";
+import { canRebuild, displacedResidents } from "./reconstruction";
+import { homeHabitabilityThreshold } from "./shelter";
 import type { Building, Villager, World } from "./types";
 import { buildingWear, localHealth } from "./local-environment";
 import { isWet, season } from "./seasons";
@@ -191,15 +192,22 @@ export function buildingCauses(w: World, b: Building): VillageCause[] {
       detail:
         "Les flammes au même emplacement réduisent son état. Une chaîne de seaux peut les maîtriser si les voisins sont valides et si la réserve d’eau le permet.",
     });
-  if (b.condition <= 15)
+  if (b.condition <= homeHabitabilityThreshold) {
+    const displaced = displacedResidents(w, b);
+    const shelterLost =
+      displaced === 1
+        ? "Une personne ne peut plus rentrer chez elle."
+        : `${displaced} personnes ne peuvent plus rentrer chez elles.`;
     causes.push({
       id: "ruin",
       title: "Le bâtiment est en ruine",
-      detail:
-        b.type === "home"
-          ? "Les habitants ne peuvent plus y entrer. Sa condition doit remonter avant que les visites reprennent."
+      detail: displaced
+        ? `${shelterLost} Quand les travaux peuvent reprendre, les maisons qui privent le plus d’habitants de leur abri passent en priorité, après le puits.`
+        : b.type === "home"
+          ? "Plus personne ne vit ici. La maison doit être réparée avant de pouvoir servir d’abri."
           : "Son état très faible se voit dans les débris et les parties effondrées.",
     });
+  }
   if (w.pressure > 20)
     causes.push({
       id: "wear",
