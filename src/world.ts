@@ -6,6 +6,7 @@ import { drawPaintedProp } from "./painted-props";
 import { talkingPartner } from "./core/neighbour-talk";
 import { field, onLane } from "./village-layout";
 import { cropRows, cropRowY, initialGrowth } from "./core/crops";
+import { cropConditionFilter } from "./crop-condition";
 import { doorStep } from "./core/home-visits";
 import { residentScale } from "./core/population";
 import { indoors, needsHomeCare } from "./core/shelter";
@@ -1401,6 +1402,11 @@ export class WorldRenderer {
             depth: x + y,
             draw: () => {
               const [px, py] = this.project(x, y);
+              const filter = cropConditionFilter(w, x, y);
+              if (filter) {
+                c.save();
+                c.filter = filter;
+              }
               this.crops.draw(
                 c,
                 (row % 3) * 4 + maturity,
@@ -1409,6 +1415,7 @@ export class WorldRenderer {
                 (21 + variation * 4) * s,
                 variation > 0.5,
               );
+              if (filter) c.restore();
             },
           });
         }
