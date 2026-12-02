@@ -11,6 +11,7 @@ import { doorStep } from "./core/home-visits";
 import { residentScale } from "./core/population";
 import { indoors, needsHomeCare } from "./core/shelter";
 import { drawHouseDoor } from "./house-door";
+import { hasHomeLight } from "./home-lighting";
 import { treePosition } from "./core/local-environment";
 import { villageHens } from "./hens";
 import { fieldAlarm, HenAlarm } from "./hen-alarm";
@@ -1651,15 +1652,17 @@ export class WorldRenderer {
       if (["well", "farm", "reservoir"].includes(b.type) || b.condition < 15)
         continue;
       const home = b.type === "home";
-      if (home && w.villagers.every((v) => v.home !== b.id || v.dead)) continue;
+      if (home && !hasHomeLight(w, b)) continue;
       const width = home ? 1.8 : b.type === "market" ? 2.8 : 2.3,
         depth = home ? 1.5 : 1.9;
       const [x, y] = this.project(b.x + width / 2, b.y + depth / 2);
       const flicker =
-        0.86 +
-        0.14 *
-          Math.sin(this.time * 5.3 + b.id * 1.7) *
-          Math.sin(this.time * 2.1 + b.id);
+        home && w.settings.reducedMotion
+          ? 0.86
+          : 0.86 +
+            0.14 *
+              Math.sin(this.time * 5.3 + b.id * 1.7) *
+              Math.sin(this.time * 2.1 + b.id);
       glow(
         x,
         y + 4 * s,
