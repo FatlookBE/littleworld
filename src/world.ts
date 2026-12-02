@@ -1,3 +1,4 @@
+import { harvestBasketStop } from "./core/harvest";
 import { bridgeLight, bridgeLanternSites } from "./bridge-lights";
 import { clinicLamp } from "./clinic-scene";
 import { wellBuckets } from "./well-scene";
@@ -1358,6 +1359,18 @@ export class WorldRenderer {
         draw: () => {
           const [px, py] = this.project(x, y);
           this.marketStall.draw(c, offer.gets === "food" ? 0 : 1, px, py, 42 * s);
+        },
+      });
+    }
+    for (const villager of w.villagers) {
+      const stop = harvestBasketStop(w, villager);
+      if (!stop) continue;
+      const x = stop[0] + 0.4, y = stop[1] + 0.55;
+      objects.push({
+        depth: x + y,
+        draw: () => {
+          const [px, py] = this.project(x, y);
+          drawPaintedProp(c, "seedBasket", px, py, 34 * s);
         },
       });
     }

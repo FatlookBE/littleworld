@@ -1,10 +1,12 @@
-import { hourOf } from "../daylight";
+import { hourOf, TICKS_PER_DAY } from "../daylight";
 import { field } from "../village-layout";
 import { cropRowY } from "./crops";
 import { season } from "./seasons";
 import type { Villager, World } from "./types";
 
 export const harvestAction = "Récolte les cultures";
+const harvestComplete = "A rempli le garde-manger";
+const basketDisplayTicks = TICKS_PER_DAY / 24;
 const workTicks = 12;
 const food = 4;
 
@@ -72,16 +74,17 @@ export function harvestJob(w: World, v: Villager) {
   return best;
 }
 
-export function finishHarvest(w: World, v: Villager) {
+const atStop = (v: Villager) =>
+  v.route.length === 0 &&
+  Math.hypot(v.x - v.target[0], v.y - v.target[1]) < 0.3;
+
+function activeHarvest(w: World, v: Villager) {
   const rows = w.cropGrowth;
   if (
     !rows ||
     v.action !== harvestAction ||
     !canWork(v) ||
-    v.route.length ||
-    v.actionAt === undefined ||
-    w.tick - v.actionAt < workTicks ||
-    Math.hypot(v.x - v.target[0], v.y - v.target[1]) >= 0.3
+    !atStop(v)
   )
     return;
   const farm = availableFarm(w);
@@ -89,9 +92,32 @@ export function finishHarvest(w: World, v: Villager) {
     (growth, i) => growth >= 1 && sameStop(v.target, harvestStop(i)),
   );
   if (!farm || row < 0) return;
+  return { farm, row, rows };
+}
+
+export function harvestBasketStop(w: World, v: Villager) {
+  // A long walk can finish the job on arrival. Keep the basket briefly
+  // beside the grower so that harvest is still visible in that case.
+  if (
+    v.action === harvestComplete &&
+    canWork(v) &&
+    atStop(v) &&
+    v.actionAt !== undefined &&
+    w.tick >= v.actionAt &&
+    w.tick - v.actionAt < basketDisplayTicks
+  )
+    return v.target;
+  if (activeHarvest(w, v)) return v.target;
+}
+
+export function finishHarvest(w: World, v: Villager) {
+  if (v.actionAt === undefined || w.tick - v.actionAt < workTicks) return;
+  const harvest = activeHarvest(w, v);
+  if (!harvest) return;
+  const { farm, row, rows } = harvest;
   rows[row] = 0;
   w.food += food;
-  v.action = "A rempli le garde-manger";
+  v.action = harvestComplete;
   v.actionAt = w.tick;
   return { farm, row, food };
 }
