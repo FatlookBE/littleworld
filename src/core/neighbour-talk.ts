@@ -1,8 +1,23 @@
+import { daysToNextSeason, season } from "./seasons";
 import { needsHomeCare } from "./shelter";
 import type { Memory, Villager, World } from "./types";
 
 const duration = 26;
-type Subject = "harvest" | "shortage" | "memories";
+const subjects = {
+  harvest: "échangent des conseils sur les prochaines récoltes",
+  shortage: "parlent de ce qui manque et se remontent le moral",
+  memories: "se racontent un souvenir du village",
+  rain: "se réjouissent de voir la pluie revenir sur les sols secs",
+  winter: "parlent des provisions à préparer avant l’hiver",
+} as const;
+type Subject = keyof typeof subjects;
+
+function pickSubject(w: World, offset: number): Subject {
+  if (w.food < 30 || w.water < 35) return "shortage";
+  if (w.weather === "Pluie légère" && w.moisture < 45) return "rain";
+  if (season(w.tick) === 2 && daysToNextSeason(w.tick) === 1) return "winter";
+  return offset % 2 ? "harvest" : "memories";
+}
 
 export interface NeighbourTalk {
   first: number;
@@ -28,7 +43,9 @@ function isFree(w: World, v: Villager, mayPauseWalk = false) {
     v.health >= 30 &&
     v.morale >= 25 &&
     (v.hitAt === undefined || w.tick - v.hitAt >= 4) &&
-    !/maison|repose|repas|manger|puits|eau|reconstruit|soigne|soins/i.test(v.action) &&
+    !/maison|repose|repas|manger|puits|eau|reconstruit|soigne|soins/i.test(
+      v.action,
+    ) &&
     !w.disasters?.some(
       (event) =>
         event.life > 0 &&
@@ -78,11 +95,7 @@ export function advanceNeighbourTalk(
     }
     if (w.tick - active.since < duration) return;
     delete w.neighbourTalk;
-    const text = {
-      harvest: "échangent des conseils sur les prochaines récoltes",
-      shortage: "parlent de ce qui manque et se remontent le moral",
-      memories: "se racontent un souvenir du village",
-    }[active.subject];
+    const text = subjects[active.subject];
     const memory = note(
       `${first.name} et ${second.name} ${text}.`,
       "ordinary",
@@ -134,12 +147,7 @@ export function advanceNeighbourTalk(
         first: first.id,
         second: second.id,
         since: w.tick,
-        subject:
-          w.food < 30 || w.water < 35
-            ? "shortage"
-            : offset % 2
-              ? "harvest"
-              : "memories",
+        subject: pickSubject(w, offset),
       };
       return;
     }
@@ -161,6 +169,6 @@ export function validNeighbourTalk(
     talk.since >= 0 &&
     talk.since <= tick &&
     tick - talk.since < duration &&
-    ["harvest", "shortage", "memories"].includes(talk.subject),
+    Object.hasOwn(subjects, talk.subject),
   );
 }
