@@ -1,5 +1,6 @@
 import { bridgeLight, bridgeLanternSites } from "./bridge-lights";
 import { clinicLamp } from "./clinic-scene";
+import { wellBuckets } from "./well-scene";
 import { drawPaintedProp } from "./painted-props";
 import { talkingPartner } from "./core/neighbour-talk";
 import { field, onLane } from "./village-layout";
@@ -1272,6 +1273,15 @@ export class WorldRenderer {
         });
       },
     });
+    for (const { x, y, size } of wellBuckets(w, well)) {
+      objects.push({
+        depth: x + y,
+        draw: () => {
+          const [px, py] = this.project(x, y);
+          drawPaintedProp(c, "bucket", px, py, size * s);
+        },
+      });
+    }
     const [rx, ry] = this.project(24.3, 9.3);
     if (this.waterworks.ready)
       staged(
