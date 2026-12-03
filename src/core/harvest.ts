@@ -80,13 +80,7 @@ const atStop = (v: Villager) =>
 
 function activeHarvest(w: World, v: Villager) {
   const rows = w.cropGrowth;
-  if (
-    !rows ||
-    v.action !== harvestAction ||
-    !canWork(v) ||
-    !atStop(v)
-  )
-    return;
+  if (!rows || v.action !== harvestAction || !canWork(v) || !atStop(v)) return;
   const farm = availableFarm(w);
   const row = rows.findIndex(
     (growth, i) => growth >= 1 && sameStop(v.target, harvestStop(i)),
@@ -95,9 +89,7 @@ function activeHarvest(w: World, v: Villager) {
   return { farm, row, rows };
 }
 
-export function harvestBasketStop(w: World, v: Villager) {
-  // A long walk can finish the job on arrival. Keep the basket briefly
-  // beside the grower so that harvest is still visible in that case.
+export function recentHarvest(w: World, v: Villager) {
   if (
     v.action === harvestComplete &&
     canWork(v) &&
@@ -105,9 +97,17 @@ export function harvestBasketStop(w: World, v: Villager) {
     v.actionAt !== undefined &&
     w.tick >= v.actionAt &&
     w.tick - v.actionAt < basketDisplayTicks
-  )
-    return v.target;
-  if (activeHarvest(w, v)) return v.target;
+  ) {
+    return { at: v.actionAt, stop: v.target };
+  }
+}
+
+export function harvestBasketStop(w: World, v: Villager) {
+  // A long walk can finish the job on arrival. Keep the basket briefly
+  // beside the grower so that harvest is still visible in that case.
+  return (
+    recentHarvest(w, v)?.stop ?? (activeHarvest(w, v) ? v.target : undefined)
+  );
 }
 
 export function finishHarvest(w: World, v: Villager) {
