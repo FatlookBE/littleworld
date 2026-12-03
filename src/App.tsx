@@ -51,7 +51,7 @@ import {
 import { loadWorld, saveWorld, restore } from "./core/persistence";
 import type { World, Scenario } from "./core/types";
 import { WorldRenderer } from "./world";
-import { storyCue, storyLandmarks } from "./story-scene";
+import { storyCue, storyLandmarks, type StoryTraceId } from "./story-scene";
 import { giveResidentAid, residentAidOptions } from "./core/resident-aid";
 import { marketOffer } from "./core/market";
 import { bakeryCounter, bakeryState, breadDisplayPosition } from "./core/bakery";
@@ -65,7 +65,10 @@ import { daysToNextSeason, season, seasonNames } from "./core/seasons";
 import "./App.css";
 
 type Panel = "settings" | "chronicle" | "residents" | "about" | "data" | null;
-type Selection = { kind: "person" | "building"; id: number } | null;
+type Selection =
+  | { kind: "person" | "building"; id: number }
+  | { kind: "trace"; id: StoryTraceId }
+  | null;
 const riverWatchCopy: Record<ReturnType<typeof riverWatch>["status"], string> = {
   active: "Les hirondelles longent la rivière en ce moment.",
   upcoming: "Regardez vers midi, si le temps reste sec.",
@@ -159,6 +162,7 @@ function App() {
   const focusStoryButton = useRef<HTMLButtonElement>(null),
     interfaceButton = useRef<HTMLButtonElement>(null),
     chronicleHeading = useRef<HTMLHeadingElement>(null),
+    traceHeading = useRef<HTMLHeadingElement>(null),
     drawer = useRef<HTMLElement>(null),
     openedFromFocus = useRef(false);
   const [ready, setReady] = useState(false),
@@ -193,6 +197,10 @@ function App() {
   useLayoutEffect(() => {
     // A place opened from the end of the directory starts at its own heading.
     if (drawer.current) drawer.current.scrollTop = 0;
+    if (selected?.kind === "trace") {
+      const frame = requestAnimationFrame(() => traceHeading.current?.focus());
+      return () => cancelAnimationFrame(frame);
+    }
   }, [panel, selected]);
   useEffect(() => {
     running.current = { paused, speed };
@@ -392,7 +400,10 @@ function App() {
   const population = residents(w).length,
     latest = w.chronicle[0];
   const cue = storyCue(w);
-  const landmarks = panel === "chronicle" || focus ? storyLandmarks(w) : [];
+  const landmarks =
+    panel === "chronicle" || focus || selected?.kind === "trace" ? storyLandmarks(w) : [];
+  const trace =
+    selected?.kind === "trace" ? landmarks.find(({ id }) => id === selected.id) : undefined;
   const watch = panel === "chronicle" ? riverWatch(w) : null;
   const aid = panel === "chronicle" ? storyAid(w) : null;
   const dailyUsage = dailyFresh(w);
@@ -423,10 +434,13 @@ function App() {
   };
   const close = (returnFocus = true) => {
     const fromFocus = openedFromFocus.current;
+    const fromTrace = selected?.kind === "trace";
     openedFromFocus.current = false;
     setPanel(null);
     setSelected(null);
-    if (fromFocus && returnFocus) {
+    if (fromTrace && returnFocus) {
+      requestAnimationFrame(() => canvas.current?.focus());
+    } else if (fromFocus && returnFocus) {
       requestAnimationFrame(() =>
         (focusStoryButton.current ?? interfaceButton.current)?.focus(),
       );
@@ -512,7 +526,7 @@ function App() {
         ref={canvas}
         className="world"
         tabIndex={-1}
-        aria-label="Village de Val-des-Saules sur un monde porté par quatre éléphants et une tortue cosmique. Utilisez Habitants et Lieux pour les inspections au clavier."
+        aria-label="Village de Val-des-Saules sur un monde porté par quatre éléphants et une tortue cosmique. Au clavier, utilisez Habitants et lieux pour les inspections et la Chronique pour lire les traces."
         onPointerDown={(e) => {
           interaction.current = performance.now();
           drag.current = { x: e.clientX, y: e.clientY, moved: false };
@@ -538,7 +552,8 @@ function App() {
                 e.clientX - rect.left,
                 e.clientY - rect.top,
               );
-            if (hit) choose({ id: hit.id, kind: hit.kind });
+            if (hit?.kind === "trace") choose({ kind: "trace", id: hit.id });
+            else if (hit) choose({ kind: hit.kind, id: hit.id });
             else setSelected(null);
           }
           drag.current = null;
@@ -678,7 +693,8 @@ function App() {
         )}
       </div>
       <div className="world-hint">
-        Glisser pour explorer <span>·</span> Cliquer pour rencontrer
+        Glisser pour explorer <span>·</span>{" "}
+        {w.stories?.traces?.length ? "Cliquer sur un habitant ou une trace" : "Cliquer pour rencontrer"}
       </div>
       <section
         className="hud"
@@ -801,7 +817,8 @@ function App() {
           ref={drawer}
           className="drawer"
           onKeyDown={(event) => {
-            if (event.key !== "Escape" || !openedFromFocus.current) return;
+            if (event.key !== "Escape" ||
+              (!openedFromFocus.current && selected?.kind !== "trace")) return;
             event.stopPropagation();
             close();
           }}
@@ -810,7 +827,7 @@ function App() {
               ? `Histoire de ${person.name}`
               : building
                 ? building.name
-                : "Panneau du village"
+                : trace?.name ?? "Panneau du village"
           }
         >
           <div className="drawer-top">
@@ -819,20 +836,29 @@ function App() {
                 ? "UNE VIE PARMI LES AUTRES"
                 : building
                   ? "LES LIEUX ONT UNE MÉMOIRE"
-                  : panel === "settings"
-                    ? "À VOTRE RYTHME"
-                    : panel === "chronicle"
-                      ? "MÉMOIRE COLLECTIVE"
-                      : panel === "data"
-                        ? "DES NOMBRES, PAS DES SECRETS"
-                        : panel === "about"
-                          ? "UNE FICTION VIVANTE"
-                          : "FAIRE CONNAISSANCE"}
+                  : trace
+                    ? "TRACES DU VILLAGE"
+                    : panel === "settings"
+                      ? "À VOTRE RYTHME"
+                      : panel === "chronicle"
+                        ? "MÉMOIRE COLLECTIVE"
+                        : panel === "data"
+                          ? "DES NOMBRES, PAS DES SECRETS"
+                          : panel === "about"
+                            ? "UNE FICTION VIVANTE"
+                            : "FAIRE CONNAISSANCE"}
             </span>
             <button aria-label="Fermer le panneau" onClick={() => close()}>
               ×
             </button>
           </div>
+          {trace && (
+            <>
+              <h2 ref={traceHeading} tabIndex={-1}>{trace.name}</h2>
+              <p>{trace.label}</p>
+              <p>{trace.inscription}</p>
+            </>
+          )}
           {person && (
             <>
               <div className="person-heading">
