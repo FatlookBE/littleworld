@@ -14,6 +14,7 @@ type Cue = {
 
 type StoryWorld = Pick<World, "stories" | "buildings">;
 type StorySite = Omit<Cue, "phase">;
+export type StoryTraceId = StorySite["id"];
 
 function storySite(w: StoryWorld, id: Story["id"]): StorySite | null {
   if (id === "seed-cache") {
@@ -89,6 +90,12 @@ const keepsakes = {
   },
 } satisfies Record<Story["id"], { name: string; inscription: string }>;
 
+export function traceScreenBounds([x, y]: [number, number], scale: number) {
+  const centerY = y - 10 * scale;
+  const half = Math.max(10, 13 * scale);
+  return { left: x - half, right: x + half, top: centerY - half, bottom: centerY + half };
+}
+
 /** Only show props that physically exist, never past or future clues. */
 export function storyLandmarks(w: StoryWorld) {
   return storyTraces(w).reverse().map((trace) => ({
@@ -134,11 +141,11 @@ export function drawStoryTrace(
     c.save();
     c.translate(...screen);
     c.scale(scale, scale);
-    drawPaintedProp(c, "sawhorse", 0, 2, 18);
+    const drawn = drawPaintedProp(c, "sawhorse", 0, 2, 18);
     c.restore();
-    return;
+    return drawn;
   }
-  atlas.draw(c, traceFrames[trace.id], ...screen, 24 * scale);
+  return atlas.draw(c, traceFrames[trace.id], ...screen, 24 * scale);
 }
 
 /** Draw props at the event site, rather than decorating the currently selected villager. */
