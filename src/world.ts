@@ -34,7 +34,10 @@ import { WaterLevel, Waterfall, waterHalfWidth } from "./water";
 import { daylight, goldenHour } from "./daylight";
 import { autumnColour, bareBranches, snowCover } from "./core/seasons";
 import type { World, Building, Villager } from "./core/types";
-import { drawLandmarkRing, drawStoryCue, drawStoryTrace, storyCue, storyTraces } from "./story-scene";
+import {
+  drawLandmarkRing, drawStoryCue, drawStoryTrace, storyCue, storyTraces,
+  traceScreenBounds, type StoryTraceId,
+} from "./story-scene";
 import { drawRepairSite, repairSites } from "./repair-scene";
 import { AidFeedbacks, drawAidMarker } from "./aid-feedback";
 import { rainCollection } from "./core/rain-collection";
@@ -48,10 +51,8 @@ type HandLamps = { centers: Point[]; strength: number };
 type Hit = {
   x: number;
   y: number;
-  id: number;
-  kind: "person" | "building";
   bounds?: { left: number; top: number; right: number; bottom: number };
-};
+} & ({ kind: "person" | "building"; id: number } | { kind: "trace"; id: StoryTraceId });
 const mix = (a: string, b: string, t: number) => {
   const n = (s: string) => s.match(/\w\w/g)!.map((v) => parseInt(v, 16));
   const x = n(a),
@@ -1517,14 +1518,15 @@ export class WorldRenderer {
     for (const trace of storyTraces(w)) {
       objects.push({
         depth: trace.x + trace.y,
-        draw: () =>
-          drawStoryTrace(
-            c,
-            trace,
-            this.project(trace.x, trace.y),
-            s,
-            this.storyKeepsakes,
-          ),
+        draw: () => {
+          const screen = this.project(trace.x, trace.y);
+          if (!drawStoryTrace(c, trace, screen, s, this.storyKeepsakes)) return;
+          const [x, y] = screen;
+          this.hits.push({
+            x, y, kind: "trace", id: trace.id,
+            bounds: traceScreenBounds(screen, s),
+          });
+        },
       });
     }
     for (const site of repairSites(w)) {
@@ -2076,29 +2078,22 @@ export class WorldRenderer {
     c.globalAlpha = 1;
   }
   hit(x: number, y: number): Hit | undefined {
+    const inBounds = ({ left, top, right, bottom }: NonNullable<Hit["bounds"]>) =>
+      x >= left && x <= right && y >= top && y <= bottom;
+    const frontToBack = [...this.hits].reverse();
     const foreground =
-      [...this.hits]
-        .reverse()
-        .filter((h) => h.kind === "person")
-        .find((h) =>
-          h.bounds
-            ? x >= h.bounds.left &&
-              x <= h.bounds.right &&
-              y >= h.bounds.top &&
-              y <= h.bounds.bottom
-            : Math.abs(h.x - x) < 18 * this.scale &&
-              Math.abs(h.y - y) < 30 * this.scale,
-        ) ??
-      [...this.hits]
-        .reverse()
-        .find((h) =>
-          h.bounds
-            ? x >= h.bounds.left &&
-              x <= h.bounds.right &&
-              y >= h.bounds.top &&
-              y <= h.bounds.bottom
-            : Math.hypot(h.x - x, h.y - y) < 28 * this.scale,
-        );
+      frontToBack.find((h) => h.kind === "person" && (
+        h.bounds
+          ? inBounds(h.bounds)
+          : Math.abs(h.x - x) < 18 * this.scale &&
+            Math.abs(h.y - y) < 30 * this.scale
+      )) ??
+      frontToBack.find((h) => h.kind === "trace" && h.bounds && inBounds(h.bounds)) ??
+      frontToBack.find((h) => h.kind === "building" && (
+        h.bounds
+          ? inBounds(h.bounds)
+          : Math.hypot(h.x - x, h.y - y) < 28 * this.scale
+      ));
     if (foreground || !this.farmHit) return foreground;
     // Resolve the click along the two projected ground axes, relative to the field centre.
     const [originX, originY] = this.project(0, 0);
