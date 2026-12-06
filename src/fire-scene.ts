@@ -5,8 +5,8 @@ import { drawPaintedProp } from "./painted-props";
 export function fireWaterDelivery(event: Disaster) {
   if (event.kind !== "fire" || event.life <= 0 || !event.waterAidTicks) return [];
   return [
-    { x: event.x + 2.45, y: event.y + 2.25, size: 38 },
-    { x: event.x + 2.9, y: event.y + 2.45, size: 32 },
+    { x: event.x + 2.55, y: event.y + 3.8, size: 34 },
+    { x: event.x + 3.25, y: event.y + 4, size: 30 },
   ];
 }
 
