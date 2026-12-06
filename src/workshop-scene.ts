@@ -13,5 +13,5 @@ export function workshopBench(w: World): [number, number] | null {
       Math.hypot(v.x - site.x, v.y - (site.y + 2.5)) < 2 &&
       residentAction(v, w) === "work",
   );
-  return working ? [site.x + 0.1, site.y + 3.2] : null;
+  return working ? [site.x + 1.65, site.y + 2.45] : null;
 }

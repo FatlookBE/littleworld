@@ -22,7 +22,7 @@ it("sets the outdoor bench beside the workshop only once the worker arrives", ()
   expect(workshopBench(w)).toBeNull();
   worker.route = [];
   w.settings.reducedMotion = true;
-  expect(workshopBench(w)).toEqual([site.x + 0.1, site.y + 3.2]);
+  expect(workshopBench(w)).toEqual([site.x + 1.65, site.y + 2.45]);
   worker.action = "Répare les toitures";
   expect(workshopBench(w)).toBeNull();
 });
