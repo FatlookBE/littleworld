@@ -36,7 +36,7 @@ import { autumnColour, bareBranches, snowCover } from "./core/seasons";
 import type { World, Building, Villager } from "./core/types";
 import {
   drawLandmarkRing, drawStoryCue, drawStoryTrace, storyCue, storyTraces,
-  traceScreenBounds, type StoryTraceId,
+  starterScreenBounds, traceScreenBounds, type StoryTraceId,
 } from "./story-scene";
 import { drawRepairSite, repairSites } from "./repair-scene";
 import { AidFeedbacks, drawAidMarker } from "./aid-feedback";
@@ -52,7 +52,11 @@ type Hit = {
   x: number;
   y: number;
   bounds?: { left: number; top: number; right: number; bottom: number };
-} & ({ kind: "person" | "building"; id: number } | { kind: "trace"; id: StoryTraceId });
+} & (
+  | { kind: "person" | "building"; id: number }
+  | { kind: "trace"; id: StoryTraceId }
+  | { kind: "starter" }
+);
 const mix = (a: string, b: string, t: number) => {
   const n = (s: string) => s.match(/\w\w/g)!.map((v) => parseInt(v, 16));
   const x = n(a),
@@ -1658,7 +1662,12 @@ export class WorldRenderer {
     this.apocalypseScene(w);
     this.lighting(w, litLamps, bridge?.strength ?? 0, handLamps);
     const cue = storyCue(w);
-    if (cue) drawStoryCue(c, cue, this.project(cue.x, cue.y), this.scale);
+    if (cue) {
+      const screen = this.project(cue.x, cue.y);
+      drawStoryCue(c, cue, screen, s);
+      const bounds = starterScreenBounds(cue, screen, s);
+      if (bounds) this.hits.push({ kind: "starter", x: screen[0], y: screen[1], bounds });
+    }
     if (this.landmark && this.frameNow < this.landmark.until) {
       drawLandmarkRing(c, this.project(...this.landmark.position), s);
     }
@@ -2088,7 +2097,7 @@ export class WorldRenderer {
           : Math.abs(h.x - x) < 18 * this.scale &&
             Math.abs(h.y - y) < 30 * this.scale
       )) ??
-      frontToBack.find((h) => h.kind === "trace" && h.bounds && inBounds(h.bounds)) ??
+      frontToBack.find((h) => (h.kind === "trace" || h.kind === "starter") && h.bounds && inBounds(h.bounds)) ??
       frontToBack.find((h) => h.kind === "building" && (
         h.bounds
           ? inBounds(h.bounds)

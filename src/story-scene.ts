@@ -90,6 +90,23 @@ const keepsakes = {
   },
 } satisfies Record<Story["id"], { name: string; inscription: string }>;
 
+const starterOffset = (phase: Cue["phase"]) => phase === 0 ? 0 : -6;
+
+/** Keep the hit near the jar, not the nearby bread or the bakery roof. */
+export function starterScreenBounds(cue: Cue, [x, y]: [number, number], scale: number) {
+  if (cue.id !== "lost-starter") return;
+  const centerX = x + starterOffset(cue.phase) * scale;
+  const centerY = y - 10 * scale;
+  const halfWidth = Math.max(10, 9 * scale);
+  const halfHeight = Math.max(10, 12 * scale);
+  return {
+    left: centerX - halfWidth,
+    right: centerX + halfWidth,
+    top: centerY - halfHeight,
+    bottom: centerY + halfHeight,
+  };
+}
+
 export function traceScreenBounds([x, y]: [number, number], scale: number) {
   const centerY = y - 10 * scale;
   const half = Math.max(10, 13 * scale);
@@ -199,7 +216,7 @@ export function drawStoryCue(
   } else if (cue.id === "carpenter-marks") {
     drawWorkshopProps(c, cue.phase);
   } else if (cue.id === "lost-starter") {
-    const painted = drawPaintedProp(c, "starter", cue.phase === 0 ? 0 : -6, 1, 24);
+    const painted = drawPaintedProp(c, "starter", starterOffset(cue.phase), 1, 24);
     if (painted && cue.phase === 1) drawPaintedProp(c, "loaves", 10, 2, 20);
     if (!painted) drawStarterFallback(c, cue.phase);
   } else {
