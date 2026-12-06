@@ -2,7 +2,8 @@ import { harvestBasketStop } from "./core/harvest";
 import { bridgeLight, bridgeLanternSites } from "./bridge-lights";
 import { clinicLamp } from "./clinic-scene";
 import { wellBuckets } from "./well-scene";
-import { drawPaintedProp } from "./painted-props";
+import { drawHandLantern, drawPaintedProp } from "./painted-props";
+import { handLanternPose, handLanternStrength } from "./hand-lantern";
 import { talkingPartner } from "./core/neighbour-talk";
 import { neighbourLean } from "./neighbour-gesture";
 import { field, onLane } from "./village-layout";
@@ -43,6 +44,7 @@ import { marketDelivery } from "./market-delivery";
 import { bakeryCounter, breadDisplayPosition } from "./core/bakery";
 
 type Point = [number, number];
+type HandLamps = { centers: Point[]; strength: number };
 type Hit = {
   x: number;
   y: number;
@@ -673,7 +675,13 @@ export class WorldRenderer {
     const hit = this.project(x + width / 2, y + depth / 2, h / 2);
     this.hits.push({ x: hit[0], y: hit[1], id: b.id, kind: "building" });
   }
-  person(v: Villager, w: World, selected: number | null, atDoor = false) {
+  person(
+    v: Villager,
+    w: World,
+    selected: number | null,
+    atDoor = false,
+    lanterns?: HandLamps,
+  ) {
     if (v.dead) {
       const [x, y] = this.project(v.x, v.y);
       const s = this.scale * residentScale(v),
@@ -898,6 +906,18 @@ export class WorldRenderer {
           "#aca48d",
           0.8,
         );
+      }
+    }
+    if (lanterns?.strength) {
+      const lamp = handLanternPose(v, w, this.time);
+      if (lamp) {
+        const lx = sx + lamp.x * s;
+        const ly = sy + lamp.y * s;
+        c.save();
+        c.globalAlpha *= lanterns.strength;
+        drawHandLantern(c, lx, ly, 20 * s);
+        c.restore();
+        lanterns.centers.push([lx, ly + 12 * s]);
       }
     }
     if (feedback) {
@@ -1326,7 +1346,11 @@ export class WorldRenderer {
     for (const b of w.buildings)
       if (!["well", "farm", "reservoir"].includes(b.type))
         objects.push({ depth: b.x + b.y + 1.5, draw: () => this.house(b, w) });
-    const bridge = bridgeLight(w, w.tick + (w.settings.reducedMotion ? 0 : this.interpolation));
+    const visualTick = w.tick + (w.settings.reducedMotion ? 0 : this.interpolation);
+    const bridge = bridgeLight(w, visualTick);
+    const handLamps: HandLamps = {
+      centers: [], strength: handLanternStrength(visualTick),
+    };
     const litLamps: [number, number][] = [];
     if (bridge?.strength) {
       for (const [x, y] of bridgeLanternSites) {
@@ -1536,7 +1560,7 @@ export class WorldRenderer {
       if (!v.dead && v.visit && v.visit.phase !== "approaching") continue;
       objects.push({
         depth: v.x + v.y,
-        draw: () => this.person(v, w, selected),
+        draw: () => this.person(v, w, selected, false, handLamps),
       });
     }
     objects.sort((a, b) => a.depth - b.depth).forEach((o) => o.draw());
@@ -1630,7 +1654,7 @@ export class WorldRenderer {
       }
     }
     this.apocalypseScene(w);
-    this.lighting(w, litLamps, bridge?.strength ?? 0);
+    this.lighting(w, litLamps, bridge?.strength ?? 0, handLamps);
     const cue = storyCue(w);
     if (cue) drawStoryCue(c, cue, this.project(cue.x, cue.y), this.scale);
     if (this.landmark && this.frameNow < this.landmark.until) {
@@ -1638,7 +1662,12 @@ export class WorldRenderer {
     }
   }
   /** Light follows the displayed clock: golden dawn and dusk, lit homes at night. */
-  lighting(w: World, lamps: [number, number][] = [], lampStrength = 0) {
+  lighting(
+    w: World,
+    lamps: Point[] = [],
+    lampStrength = 0,
+    handLamps: HandLamps = { centers: [], strength: 0 },
+  ) {
     const c = this.ctx,
       s = this.scale;
     const tick = w.tick + (w.settings.reducedMotion ? 0 : this.interpolation);
@@ -1690,20 +1719,8 @@ export class WorldRenderer {
     // These halos illuminate atlas sprites already drawn in the world depth pass.
     for (const [x, y] of lamps)
       glow(x + 4 * s, y - 11 * s, 43 * s, lampStrength * 0.46);
-    // Walkers out after dark carry a small lantern.
-    for (const v of w.villagers) {
-      if (v.dead || !v.route.length) continue;
-      const previous = this.previousPositions.get(v.id);
-      let x = v.x,
-        y = v.y;
-      if (previous && !w.settings.reducedMotion) {
-        x = previous[0] + (x - previous[0]) * this.interpolation;
-        y = previous[1] + (y - previous[1]) * this.interpolation;
-      }
-      const [px, py] = this.project(x, y);
-      const sway = Math.sin(this.time * 6 + v.id) * 1.2 * s;
-      glow(px + 7 * s + sway, py - 14 * s, 18 * s, night * 0.4, 1);
-    }
+    for (const [x, y] of handLamps.centers)
+      glow(x, y, 18 * s, handLamps.strength * 0.4, 1);
     for (const e of w.disasters ?? [])
       if (e.kind === "fire") {
         const [x, y] = this.project(e.x + 0.5, e.y + 0.5);
