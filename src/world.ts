@@ -22,6 +22,7 @@ import { WildlifeRhythm } from "./wildlife-rhythm";
 import { drawRiverSwallows, drawSwallows } from "./swallows";
 import { riverSwallows } from "./swallow-river";
 import { drawCritters } from "./critters";
+import { drawFireWaterDelivery } from "./fire-scene";
 import { bridgeRows, riverCenter, riverHalfWidth } from "./core/navigation";
 import { remainsStage } from "./core/lifecycle";
 import { residentSkin } from "./sprites";
@@ -1860,6 +1861,7 @@ export class WorldRenderer {
         }
         c.restore();
         this.bucketSplashes(w, e, x, y);
+        drawFireWaterDelivery(c, e, (x, y) => this.project(x, y), s);
       } else if (e.kind === "monster") {
         const age = e.attackAt === undefined ? Infinity : w.tick - e.attackAt;
         const attacking = age >= 0 && age < 8;
