@@ -68,7 +68,9 @@ type Panel = "settings" | "chronicle" | "residents" | "about" | "data" | null;
 type Selection =
   | { kind: "person" | "building"; id: number }
   | { kind: "trace"; id: StoryTraceId }
+  | { kind: "starter" }
   | null;
+const starterTitle = "Le pot gravé de la boulangerie";
 const riverWatchCopy: Record<ReturnType<typeof riverWatch>["status"], string> = {
   active: "Les hirondelles longent la rivière en ce moment.",
   upcoming: "Regardez vers midi, si le temps reste sec.",
@@ -162,7 +164,7 @@ function App() {
   const focusStoryButton = useRef<HTMLButtonElement>(null),
     interfaceButton = useRef<HTMLButtonElement>(null),
     chronicleHeading = useRef<HTMLHeadingElement>(null),
-    traceHeading = useRef<HTMLHeadingElement>(null),
+    mapDetailHeading = useRef<HTMLHeadingElement>(null),
     drawer = useRef<HTMLElement>(null),
     openedFromFocus = useRef(false);
   const [ready, setReady] = useState(false),
@@ -197,8 +199,10 @@ function App() {
   useLayoutEffect(() => {
     // A place opened from the end of the directory starts at its own heading.
     if (drawer.current) drawer.current.scrollTop = 0;
-    if (selected?.kind === "trace") {
-      const frame = requestAnimationFrame(() => traceHeading.current?.focus());
+    if (selected?.kind === "trace" || selected?.kind === "starter") {
+      const frame = requestAnimationFrame(() =>
+        mapDetailHeading.current?.focus(),
+      );
       return () => cancelAnimationFrame(frame);
     }
   }, [panel, selected]);
@@ -405,7 +409,15 @@ function App() {
   const trace =
     selected?.kind === "trace" ? landmarks.find(({ id }) => id === selected.id) : undefined;
   const watch = panel === "chronicle" ? riverWatch(w) : null;
-  const aid = panel === "chronicle" ? storyAid(w) : null;
+  const starter = selected?.kind === "starter";
+  const activeStarter = cue?.id === "lost-starter";
+  const starterDetails = activeStarter
+    ? cue.phase === 0
+      ? "Un pot gravé vient d’être retrouvé. Les voisins n’ont pas encore regardé ce qu’il contient."
+      : "Le levain du pot est encore vivant. Les voisins envisagent une fournée commune."
+    : "L’histoire de ce pot est terminée.";
+  const aid =
+    panel === "chronicle" || (starter && activeStarter) ? storyAid(w) : null;
   const dailyUsage = dailyFresh(w);
   const todayTokens = dailyUsage.get(w.day) ?? 0;
   const displayedBudget = effectiveBudget(w, dailyUsage);
@@ -434,11 +446,11 @@ function App() {
   };
   const close = (returnFocus = true) => {
     const fromFocus = openedFromFocus.current;
-    const fromTrace = selected?.kind === "trace";
+    const fromMapDetail = selected?.kind === "trace" || selected?.kind === "starter";
     openedFromFocus.current = false;
     setPanel(null);
     setSelected(null);
-    if (fromTrace && returnFocus) {
+    if (fromMapDetail && returnFocus) {
       requestAnimationFrame(() => canvas.current?.focus());
     } else if (fromFocus && returnFocus) {
       requestAnimationFrame(() =>
@@ -517,6 +529,35 @@ function App() {
       announce(error instanceof Error ? error.message : "Import impossible.");
     }
   };
+  const aidControls = aid ? (
+    <section className="story-aid" aria-labelledby="story-aid-heading">
+      <h3 id="story-aid-heading">Donner un coup de main</h3>
+      <p id="story-aid-details">
+        {aid.contributed
+          ? "Le village a reçu votre aide. La suite dépend encore de ses réserves et de son entraide."
+          : `Réserves : −${aid.cost} ${aid.resource === "water" ? "d’eau" : "de nourriture"}. Entraide : +${aid.benefit} (sur 100).`}
+      </p>
+      <button
+        type="button"
+        className="primary"
+        aria-describedby="story-aid-details"
+        aria-disabled={aid.contributed || !aid.affordable}
+        onClick={() => {
+          if (aid.contributed || !aid.affordable) return;
+          const current = world.current;
+          const applied = contributeToStory(current, aid.id, (text, kind, resident) =>
+            note(current, text, kind, resident),
+          );
+          update();
+          announce(applied ? aid.text : "Cette aide n’est plus disponible.");
+        }}
+      >
+        {aid.contributed
+          ? "Aide apportée"
+          : aid.affordable ? aid.label : "Réserves insuffisantes"}
+      </button>
+    </section>
+  ) : null;
   return (
     <main className={focus ? "app focus" : "app"}>
       <a className="skip" href="#world-actions">
@@ -526,8 +567,10 @@ function App() {
         ref={canvas}
         className="world"
         tabIndex={-1}
-        aria-label="Village de Val-des-Saules sur un monde porté par quatre éléphants et une tortue cosmique. Au clavier, utilisez Habitants et lieux pour les inspections et la Chronique pour lire les traces."
+        aria-label="Village de Val-des-Saules sur un monde porté par quatre éléphants et une tortue cosmique. Au clavier, utilisez Habitants et lieux pour les inspections et la Chronique pour suivre les événements et lire les traces."
         onPointerDown={(e) => {
+          // A touch's synthetic mouse focus must not steal focus from an opened drawer.
+          if (e.pointerType === "touch") e.preventDefault();
           interaction.current = performance.now();
           drag.current = { x: e.clientX, y: e.clientY, moved: false };
           e.currentTarget.setPointerCapture(e.pointerId);
@@ -552,7 +595,8 @@ function App() {
                 e.clientX - rect.left,
                 e.clientY - rect.top,
               );
-            if (hit?.kind === "trace") choose({ kind: "trace", id: hit.id });
+            if (hit?.kind === "starter") choose({ kind: "starter" });
+            else if (hit?.kind === "trace") choose({ kind: "trace", id: hit.id });
             else if (hit) choose({ kind: hit.kind, id: hit.id });
             else setSelected(null);
           }
@@ -694,7 +738,11 @@ function App() {
       </div>
       <div className="world-hint">
         Glisser pour explorer <span>·</span>{" "}
-        {w.stories?.traces?.length ? "Cliquer sur un habitant ou une trace" : "Cliquer pour rencontrer"}
+        {activeStarter
+          ? "Inspecter le pot gravé à la boulangerie"
+          : w.stories?.traces?.length
+            ? "Cliquer sur un habitant ou une trace"
+            : "Cliquer pour rencontrer"}
       </div>
       <section
         className="hud"
@@ -817,8 +865,10 @@ function App() {
           ref={drawer}
           className="drawer"
           onKeyDown={(event) => {
-            if (event.key !== "Escape" ||
-              (!openedFromFocus.current && selected?.kind !== "trace")) return;
+            if (
+              event.key !== "Escape" ||
+              (!openedFromFocus.current && selected?.kind !== "trace" && !starter)
+            ) return;
             event.stopPropagation();
             close();
           }}
@@ -827,7 +877,7 @@ function App() {
               ? `Histoire de ${person.name}`
               : building
                 ? building.name
-                : trace?.name ?? "Panneau du village"
+                : trace?.name ?? (starter ? starterTitle : "Panneau du village")
           }
         >
           <div className="drawer-top">
@@ -838,15 +888,17 @@ function App() {
                   ? "LES LIEUX ONT UNE MÉMOIRE"
                   : trace
                     ? "TRACES DU VILLAGE"
-                    : panel === "settings"
-                      ? "À VOTRE RYTHME"
-                      : panel === "chronicle"
-                        ? "MÉMOIRE COLLECTIVE"
-                        : panel === "data"
-                          ? "DES NOMBRES, PAS DES SECRETS"
-                          : panel === "about"
-                            ? "UNE FICTION VIVANTE"
-                            : "FAIRE CONNAISSANCE"}
+                    : starter
+                      ? "ÉVÉNEMENT DU VILLAGE"
+                      : panel === "settings"
+                        ? "À VOTRE RYTHME"
+                        : panel === "chronicle"
+                          ? "MÉMOIRE COLLECTIVE"
+                          : panel === "data"
+                            ? "DES NOMBRES, PAS DES SECRETS"
+                            : panel === "about"
+                              ? "UNE FICTION VIVANTE"
+                              : "FAIRE CONNAISSANCE"}
             </span>
             <button aria-label="Fermer le panneau" onClick={() => close()}>
               ×
@@ -854,9 +906,16 @@ function App() {
           </div>
           {trace && (
             <>
-              <h2 ref={traceHeading} tabIndex={-1}>{trace.name}</h2>
+              <h2 ref={mapDetailHeading} tabIndex={-1}>{trace.name}</h2>
               <p>{trace.label}</p>
               <p>{trace.inscription}</p>
+            </>
+          )}
+          {starter && (
+            <>
+              <h2 ref={mapDetailHeading} tabIndex={-1}>{starterTitle}</h2>
+              <p>{starterDetails}</p>
+              {aidControls}
             </>
           )}
           {person && (
@@ -1227,10 +1286,15 @@ function App() {
                   onClick={() => {
                     const r = renderer.current;
                     if (!r) return;
-                    const [x, y] = r.project(cue.x, cue.y);
                     interaction.current = performance.now();
-                    r.pan[0] += r.width * 0.36 - x;
-                    r.pan[1] += r.height * 0.29 - y;
+                    if (activeStarter) {
+                      changeZoom(Math.max(zoom, 3));
+                      r.locateLandmark(cue.x, cue.y, interaction.current);
+                    } else {
+                      const [x, y] = r.project(cue.x, cue.y);
+                      r.pan[0] += r.width * 0.36 - x;
+                      r.pan[1] += r.height * 0.29 - y;
+                    }
                     close(false);
                     requestAnimationFrame(() => canvas.current?.focus());
                   }}
@@ -1238,35 +1302,13 @@ function App() {
                   Voir l’événement en cours · {cue.label} ↗
                 </button>
               )}
-              {aid && (
-                <section className="story-aid" aria-labelledby="story-aid-heading">
-                  <h3 id="story-aid-heading">Donner un coup de main</h3>
-                  <p id="story-aid-details">
-                    {aid.contributed
-                      ? "Le village a reçu votre aide. La suite dépend encore de ses réserves et de son entraide."
-                      : `Réserves : −${aid.cost} ${aid.resource === "water" ? "d’eau" : "de nourriture"}. Entraide : +${aid.benefit} (sur 100).`}
-                  </p>
-                  <button
-                    type="button"
-                    className="primary"
-                    aria-describedby="story-aid-details"
-                    aria-disabled={aid.contributed || !aid.affordable}
-                    onClick={() => {
-                      if (aid.contributed || !aid.affordable) return;
-                      const current = world.current;
-                      const applied = contributeToStory(current, aid.id, (text, kind, resident) =>
-                        note(current, text, kind, resident),
-                      );
-                      update();
-                      announce(applied ? aid.text : "Cette aide n’est plus disponible.");
-                    }}
-                  >
-                    {aid.contributed
-                      ? "Aide apportée"
-                      : aid.affordable ? aid.label : "Réserves insuffisantes"}
-                  </button>
+              {activeStarter && (
+                <section aria-labelledby="starter-chronicle-heading">
+                  <h3 id="starter-chronicle-heading">{starterTitle}</h3>
+                  <p>{starterDetails}</p>
                 </section>
               )}
+              {aidControls}
               {landmarks.length > 0 && (
                 <section className="story-landmarks" aria-labelledby="landmarks-title">
                   <h3 id="landmarks-title">Traces du village</h3>
