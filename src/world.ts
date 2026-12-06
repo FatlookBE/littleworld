@@ -4,6 +4,7 @@ import { clinicLamp } from "./clinic-scene";
 import { wellBuckets } from "./well-scene";
 import { drawPaintedProp } from "./painted-props";
 import { talkingPartner } from "./core/neighbour-talk";
+import { neighbourLean } from "./neighbour-gesture";
 import { field, onLane } from "./village-layout";
 import { cropRows, cropRowY, initialGrowth } from "./core/crops";
 import { cropConditionFilter } from "./crop-condition";
@@ -761,7 +762,18 @@ export class WorldRenderer {
     const pose: Villager = companion
       ? { ...v, target: [companion.x, companion.y], action: "Discute" }
       : v;
-    if (!this.atlas.draw(c, pose, w, this.time, sx, sy, s, feedback)) {
+    const lean = companion && w.neighbourTalk && !feedback
+      ? neighbourLean(w.neighbourTalk, v, companion, w.tick + this.interpolation, w.settings.reducedMotion)
+      : 0;
+    if (lean) {
+      c.save();
+      c.translate(sx, sy);
+      c.rotate(lean);
+      c.translate(-sx, -sy);
+    }
+    const drawn = this.atlas.draw(c, pose, w, this.time, sx, sy, s, feedback);
+    if (lean) c.restore();
+    if (!drawn) {
       const colors = [
         "#8b5747",
         "#d4b45d",
