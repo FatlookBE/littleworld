@@ -42,6 +42,7 @@ import { drawRepairSite, repairSites } from "./repair-scene";
 import { AidFeedbacks, drawAidMarker } from "./aid-feedback";
 import { rainCollection } from "./core/rain-collection";
 import { drawRainBuckets } from "./rain-scene";
+import { workshopBench } from "./workshop-scene";
 import { marketOffer } from "./core/market";
 import { marketDelivery } from "./market-delivery";
 import { bakeryCounter, breadDisplayPosition } from "./core/bakery";
@@ -1375,6 +1376,17 @@ export class WorldRenderer {
         draw: () => {
           const [px, py] = this.project(x, y);
           drawPaintedProp(c, "lantern", px, py, 37 * s);
+        },
+      });
+    }
+    const bench = workshopBench(w);
+    if (bench) {
+      const [x, y] = bench;
+      objects.push({
+        depth: x + y,
+        draw: () => {
+          const [px, py] = this.project(x, y);
+          drawPaintedProp(c, "sawhorse", px, py, 40 * s);
         },
       });
     }
